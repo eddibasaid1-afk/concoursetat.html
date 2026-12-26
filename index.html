@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الكونكورات | Concours</title>
+<style>
+  :root {
+    --bg1: #0a1612; --bg2: #10231c;
+    --card: rgba(255,255,255,0.05); --line: rgba(255,255,255,0.12);
+    --text: #f3efe4; --muted: #a9b8b0;
+    --emerald: #0f9d6e; --gold: #e0b44c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 14px 60px;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    color: var(--text); min-height: 100vh;
+    background:
+      radial-gradient(800px 500px at 90% -10%, rgba(224,180,76,.22), transparent 60%),
+      radial-gradient(700px 500px at -10% 110%, rgba(15,157,110,.28), transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; animation: rise .6s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  h1 {
+    text-align: center; font-size: 28px; margin: 6px 0 4px;
+    background: linear-gradient(90deg, var(--gold), #f6e3a4, var(--emerald));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+  #search {
+    width: 100%; padding: 14px 16px; font-size: 16px; font-family: inherit;
+    color: var(--text); background: rgba(0,0,0,.3);
+    border: 1px solid var(--line); border-radius: 16px; outline: none;
+  }
+  #search:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(224,180,76,.2); }
+  #search::placeholder { color: var(--muted); }
+  #count { text-align: center; color: var(--muted); font-size: 13px; margin: 10px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  a.card {
+    display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--text);
+    padding: 16px; background: var(--card);
+    border: 1px solid var(--gold); border-radius: 18px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    transition: transform .18s, border-color .18s, background .18s;
+    animation: rise .5s ease both;
+  }
+  a.card:hover {
+    transform: translateY(-4px); border-color: var(--gold);
+    background: linear-gradient(135deg, rgba(15,157,110,.25), rgba(224,180,76,.12));
+  }
+  a.card:active { transform: scale(.97); }
+  a.card.main { border-color: var(--gold); background: linear-gradient(135deg, rgba(224,180,76,.2), rgba(15,157,110,.2)); }
+  .name { font-weight: 700; font-size: 16px; }
+  .fr { color: var(--muted); font-size: 13px; }
+  .go { margin-top: 6px; color: var(--gold); font-size: 13px; font-weight: 600; }
+  .none { text-align: center; color: var(--muted); padding: 30px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏛️ الكونكورات ديال الدولة</h1>
+  <div class="sub">كتضغط على الزر، وكتدخل مباشرة لنتائج الكونكورات ديال هاد المؤسسة</div>
+  <input id="search" placeholder="قلب على وزارة ولا مؤسسة... / Chercher...">
+  <div id="count"></div>
+  <div class="grid" id="grid"></div>
+  <div class="none" id="none">ما لقيت والو</div>
+</div>
+
+<script>
+// url مباشر = رابط تأكدنا منه. بلا url = بحث مباشر فالكونكورات ديال هاد المؤسسة.
+const sites = [
+  { ar: "بوابة الوظيفة العمومية (كل الكونكورات)", fr: "emploi-public.ma", url: "https://www.emploi-public.ma/fr/concours-liste", main: true },
+  { ar: "وزارة الاقتصاد والمالية (التسجيل)", fr: "Économie et Finances", url: "https://e-recrutement.finances.gov.ma", main: true },
+  { ar: "وزارة الصحة (التسجيل)", fr: "Santé et Protection sociale", url: "https://ispits.sante.gov.ma", main: true },
+  { ar: "وزارة التربية الوطنية", fr: "Éducation nationale", url: "https://www.men.gov.ma/fr/concours", main: true },
+  { ar: "وزارة الداخلية", fr: "Ministère de l'Intérieur", q: "Ministère de l'Intérieur Maroc concours recrutement" },
+  { ar: "إدارة الجمارك", fr: "Douanes (ADII)", q: "Douane Maroc ADII concours recrutement" },
+  { ar: "المديرية العامة للضرائب", fr: "Impôts (DGI)", q: "DGI Maroc direction générale des impôts concours recrutement" },
+  { ar: "الخزينة العامة للمملكة", fr: "Trésorerie Générale (TGR)", q: "TGR Maroc trésorerie générale concours recrutement" },
+  { ar: "وزارة العدل", fr: "Ministère de la Justice", q: "Ministère de la Justice Maroc concours recrutement" },
+  { ar: "وزارة التعليم العالي", fr: "Enseignement supérieur", q: "Ministère Enseignement supérieur Maroc concours recrutement" },
+  { ar: "وزارة الأوقاف والشؤون الإسلامية", fr: "Habous et Affaires islamiques", q: "Ministère des Habous Maroc concours recrutement" },
+  { ar: "وزارة النقل واللوجستيك", fr: "Transport et Logistique", q: "Ministère Transport Logistique Maroc concours recrutement" },
+  { ar: "وزارة التجهيز والماء", fr: "Équipement et Eau", q: "Ministère Équipement Eau Maroc concours recrutement" },
+  { ar: "وزارة الفلاحة والصيد البحري", fr: "Agriculture et Pêche", q: "Ministère Agriculture Maroc concours recrutement" },
+  { ar: "وزارة الصناعة والتجارة", fr: "Industrie et Commerce", q: "Ministère Industrie Commerce Maroc concours recrutement" },
+  { ar: "وزارة الثقافة والشباب", fr: "Culture et Jeunesse", q: "Ministère Culture Jeunesse Maroc concours recrutement" },
+  { ar: "المندوبية العامة لإدارة السجون", fr: "Administration pénitentiaire (DGAPR)", q: "DGAPR Maroc concours recrutement" },
+  { ar: "المديرية العامة للأمن الوطني", fr: "Sûreté nationale (DGSN)", q: "DGSN Maroc sûreté nationale concours recrutement" },
+  { ar: "المكتب الوطني للسكك الحديدية", fr: "ONCF", q: "ONCF Maroc concours recrutement" }
+];
+
+sites.forEach(s => {
+  if (!s.url) s.url = 'https://www.google.com/search?q=' + encodeURIComponent(s.q);
+});
+
+const grid = document.getElementById('grid');
+const search = document.getElementById('search');
+const count = document.getElementById('count');
+const none = document.getElementById('none');
+
+function render(list) {
+  grid.innerHTML = '';
+  list.forEach((s, i) => {
+    const a = document.createElement('a');
+    a.className = 'card' + (s.main ? ' main' : '');
+    a.href = s.url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.style.animationDelay = (i * 0.03) + 's';
+    a.innerHTML = '<div class="name">' + s.ar + '</div><div class="fr">' + s.fr + '</div><div class="go">شوف الكونكورات ←</div>';
+    grid.appendChild(a);
+  });
+  count.textContent = list.length + ' / ' + sites.length;
+  none.style.display = list.length ? 'none' : 'block';
+}
+
+search.addEventListener('input', () => {
+  const q = search.value.trim().toLowerCase();
+  render(sites.filter(s => (s.ar + ' ' + s.fr).toLowerCase().includes(q)));
+});
+
+render(sites);
+</script>
+</body>
+</html>
